@@ -1,12 +1,19 @@
-version: "3.9"
+# Compose del sistema task-api.
+# Usa l'immagine già pubblicata su Docker Hub.
 
 services:
   app:
-    build:  .
+    # Container della API Flask/Gunicorn.
+    image: peppelomb17/python-task-api:1.0.0
+    env_file:
+      - .env
     ports:
       - "5001:5000"
-    
+    depends_on:
+      - redis
+
   redis:
-    image: "redis:alpine"
+    # Redis ufficiale usato come datastore del progetto.
+    image: redis:7-alpine
     ports:
       - "6379:6379"

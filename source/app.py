@@ -1,46 +1,59 @@
 import json
+import os
+
 import redis
 from flask import Flask, jsonify, request
 
 app = Flask(__name__)
 
-REDIS_HOST = "redis"
-REDIS_PORT = 6379
-TASKS_KEY = "tasks"
-API_KEY = "my-secret-key" 
+REDIS_HOST = os.getenv("REDIS_HOST", "redis")
+REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
+TASKS_KEY = os.getenv("TASKS_KEY", "tasks")
+API_KEY = os.getenv("API_KEY", "my-secret-key")
+APP_HOST = os.getenv("APP_HOST", "0.0.0.0")
+APP_PORT = int(os.getenv("APP_PORT", "5000"))
+FLASK_DEBUG = os.getenv("FLASK_DEBUG", "false").lower() == "true"
 
-redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+redis_client = redis.Redis(
+    host=REDIS_HOST,
+    port=REDIS_PORT,
+    decode_responses=True,
+)
+
 
 def load_tasks():
     tasks_data = redis_client.get(TASKS_KEY)
+
     if tasks_data is None:
         initial_tasks = [
             {
                 "id": 1,
                 "titolo": "Studiare TCP",
-                "completato": False
+                "completato": False,
             },
             {
                 "id": 2,
                 "titolo": "ripassare Flask",
-                "completato": True
-            }
+                "completato": True,
+            },
         ]
         save_tasks(initial_tasks)
         return initial_tasks
+
     return json.loads(tasks_data)
 
 
 def save_tasks(tasks):
     redis_client.set(TASKS_KEY, json.dumps(tasks, ensure_ascii=False))
 
+
 def check_api_key():
     provided_key = request.headers.get("X-API-Key")
 
     if provided_key != API_KEY:
         return jsonify({"error": "Unauthorized"}), 401
-    return None
 
+    return None
 
 
 @app.route("/")
@@ -53,6 +66,7 @@ def get_tasks():
     auth_error = check_api_key()
     if auth_error is not None:
         return auth_error
+
     tasks = load_tasks()
     return jsonify(tasks)
 
@@ -62,6 +76,7 @@ def create_task():
     auth_error = check_api_key()
     if auth_error is not None:
         return auth_error
+
     tasks = load_tasks()
     data = request.get_json()
 
@@ -95,6 +110,7 @@ def delete_task(task_id):
     auth_error = check_api_key()
     if auth_error is not None:
         return auth_error
+
     tasks = load_tasks()
 
     for index, task in enumerate(tasks):
@@ -107,4 +123,4 @@ def delete_task(task_id):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", debug=True)
+    app.run(host=APP_HOST, port=APP_PORT, debug=FLASK_DEBUG)
